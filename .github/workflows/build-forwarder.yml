@@ -63,16 +63,33 @@ jobs:
           path: forwarder/dist/mtconnect-forwarder-x86.exe
 
   release:
-    name: Release on tag
+    name: Update latest release
     needs: [build-x64, build-x86]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-      - uses: softprops/action-gh-release@v2
+      - name: Rename assets for release
+        run: |
+          mkdir -p release
+          cp artifacts/mtconnect-forwarder-x64/mtconnect-forwarder-x64.exe release/
+          cp artifacts/mtconnect-forwarder-x86/mtconnect-forwarder-x86.exe release/
+      - name: Delete old latest release
+        run: |
+          gh release delete latest --yes || true
+          git push --delete origin latest || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create new latest release
+        uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/**/*.exe
+          tag_name: latest
+          name: latest
+          draft: false
+          prerelease: false
+          files: release/*.exe
+          body: "Latest rolling build of the MTConnect forwarder."
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
