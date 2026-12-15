@@ -406,14 +406,14 @@ async def ingest(
 async def index(request: Request, session: AsyncSession = Depends(get_db)):
     machines = (await session.scalars(select(Machine))).all()
     html = jinja_env.get_template("index.html").render(request=request, machines=machines)
-    return HTMLResponse(content=html)
+    return HTMLResponse(content=html, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/dashboard", response_class=HTMLResponse)
 async def dashboard_page(request: Request, session: AsyncSession = Depends(get_db)):
     machines = (await session.scalars(select(Machine))).all()
     html = jinja_env.get_template("dashboard.html").render(request=request, machines=machines)
-    return HTMLResponse(content=html)
+    return HTMLResponse(content=html, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 # ---------------------------------------------------------------------------

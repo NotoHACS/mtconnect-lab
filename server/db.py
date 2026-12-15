@@ -119,12 +119,14 @@ class DashboardPanel(Base):
 
 
 async def init_db():
+    from sqlalchemy import text
     def _migrate(conn):
         Base.metadata.create_all(conn)
         # ensure dashboard_panels.unit column exists
-        cols = {r[1] for r in conn.execute("PRAGMA table_info(dashboard_panels)").fetchall()}
+        result = conn.execute(text("PRAGMA table_info(dashboard_panels)"))
+        cols = {r[1] for r in result.fetchall()}
         if "unit" not in cols:
-            conn.execute("ALTER TABLE dashboard_panels ADD COLUMN unit TEXT")
+            conn.execute(text("ALTER TABLE dashboard_panels ADD COLUMN unit TEXT"))
     async with engine.begin() as conn:
         await conn.run_sync(_migrate)
 

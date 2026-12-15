@@ -272,14 +272,23 @@
 
     function promptPassword() {
       storedPassword = window.prompt('MTConnect Lab password:');
-      if (storedPassword) localStorage.setItem('mtconnectLabPassword', storedPassword);
+      if (storedPassword) {
+        localStorage.setItem('mtconnectLabPassword', storedPassword);
+        loadMachines();
+      }
     }
+
+    if (!storedPassword) promptPassword();
 
     async function api(method, path, body=null) {
       const opts = { method, headers: getAuthHeaders() };
       if (body) opts.body = body;
       const r = await fetch(path, opts);
-      if (r.status === 401) { promptPassword(); throw new Error('Unauthorized'); }
+      if (r.status === 401) {
+        alert('Authentication required');
+        promptPassword();
+        throw new Error('Unauthorized');
+      }
       const txt = await r.text();
       let data;
       try { data = JSON.parse(txt); } catch { data = {error: txt}; }
@@ -294,6 +303,12 @@
       select.innerHTML = '<option value="">— select machine —</option>';
       rows.forEach(m => { select.innerHTML += `<option value="${m.id}">${m.name} (${m.id})</option>`; });
       select.value = current;
+      if (!select.value) {
+        if (rows.length === 1) {
+          select.value = rows[0].id;
+          await loadAll();
+        }
+      }
     }
 
     function getMachine() { return document.getElementById('machine-select').value; }
