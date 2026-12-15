@@ -214,6 +214,9 @@
   <div class="topbar">
     <select id="machine-select" onchange="loadAll()">
       <option value="">— select machine —</option>
+      {% for m in machines %}
+      <option value="{{ m.id }}">{{ m.name }} ({{ m.id }})</option>
+      {% endfor %}
     </select>
     <button onclick="newPanel()">+ Add panel</button>
     <button class="secondary" onclick="saveLayout()">Save layout</button>
@@ -300,8 +303,7 @@
       const rows = await api('GET', '/api/machines');
       const select = document.getElementById('machine-select');
       const current = select.value;
-      select.innerHTML = '<option value="">— select machine —</option>';
-      rows.forEach(m => { select.innerHTML += `<option value="${m.id}">${m.name} (${m.id})</option>`; });
+      select.innerHTML = '\n        \u003coption value=""\u003e— select machine —\u003c/option\u003e\n        ' + rows.map(m => `\u003coption value="${m.id}"\u003e${m.name} (${m.id})\u003c/option\u003e`).join('\n        ') + '\n      ';
       select.value = current;
       if (!select.value) {
         if (rows.length === 1) {
