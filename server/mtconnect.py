@@ -77,6 +77,25 @@ def parse_mtconnect_current(xml_text: str, machine_id: str) -> List[Dict[str, An
             if not value and len(item) > 0:
                 value = etree.tostring(item, encoding="unicode", method="text").strip()
 
+            # Okuma flat common-variable string: "1:7 2:2 3:2 ..."
+            if tag_name == "Variables" and value:
+                for token in value.split():
+                    if ":" not in token:
+                        continue
+                    num, val = token.split(":", 1)
+                    if num.isdigit():
+                        results.append({
+                            "machine_id": machine_id,
+                            "data_item_id": f"VC{num}",
+                            "category": category,
+                            "item_type": "Variable",
+                            "sub_type": "COMMON",
+                            "units": item.get("units"),
+                            "value": val,
+                            "sequence": item.get("sequence"),
+                            "timestamp": item.get("timestamp") or doc_timestamp,
+                        })
+
             results.append({
                 "machine_id": machine_id,
                 "data_item_id": item.get("dataItemId") or item.get("id"),
