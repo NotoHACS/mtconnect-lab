@@ -1,0 +1,17 @@
+[Unit]
+Description=MTConnect Lab
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/mtconnect-lab
+Environment=MTCONNECT_LAB_DATA=/opt/mtconnect-lab/data
+Environment=MTCONNECT_LAB_SECRET=change-me
+Environment=MTCONNECT_LAB_PASSWORD=change-me
+ExecStart=/opt/mtconnect-lab/venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

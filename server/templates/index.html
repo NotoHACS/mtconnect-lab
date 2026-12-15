@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MTConnect Lab</title>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --card: #18181c;
+      --card-2: #202026;
+      --text: #e8e8ec;
+      --muted: #9a9aa4;
+      --accent: #5b8def;
+      --accent-2: #a66bff;
+      --border: #2c2c35;
+      --ok: #3ddc84;
+      --warn: #ffcc00;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+    }
+    header h1 { margin: 0; font-size: 1.1rem; letter-spacing: 0.02em; }
+    .container { padding: 1.25rem; max-width: 1400px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: 1fr 360px; gap: 1.25rem; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .card h2 { margin: 0 0 0.75rem 0; font-size: 0.95rem; color: var(--text); }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    select, input[type="text"], input[type="number"], textarea {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.5rem 0.6rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    select:focus, input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 0.5rem 0.85rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    button.secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: #cf4b4b; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 0.55rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .nowrap { white-space: nowrap; }
+    .pill {
+      display: inline-block;
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      background: var(--card-2);
+      color: var(--muted);
+    }
+    .entity-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .entity-card .value { font-size: 1.5rem; font-weight: 600; margin-top: 0.25rem; }
+    .entity-card .meta { color: var(--muted); font-size: 0.75rem; }
+    .form-row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; }
+    .form-row input, .form-row textarea { flex: 1; min-width: 120px; }
+    .toolbar { display: flex; gap: 0.75rem; margin-bottom: 0.75rem; align-items: center; }
+    .flash { padding: 0.5rem 0.75rem; border-radius: 6px; margin-bottom: 1rem; display: none; }
+    .flash.ok { background: rgba(61,220,132,0.12); color: var(--ok); border: 1px solid rgba(61,220,132,0.3); display: block; }
+    .flash.err { background: rgba(207,75,75,0.12); color: #ff7a7a; border: 1px solid rgba(207,75,75,0.3); display: block; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.85em; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MTConnect Lab</h1>
+    <span class="muted">raw XML → labels → entities</span>
+  </header>
+
+  <div class="container">
+    <div id="flash" class="flash"></div>
+
+    <div class="card">
+      <h2>Machines</h2>
+      <div class="toolbar">
+        <input id="new-machine-id" type="text" placeholder="machine id (e.g. cnc12)">
+        <input id="new-machine-name" type="text" placeholder="display name">
+        <input id="new-machine-key" type="text" placeholder="api key" style="width:260px">
+        <button onclick="addMachine()">Add machine</button>
+      </div>
+      <div id="machine-list" class="muted">No machines yet.</div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>Tag explorer</h2>
+          <div class="toolbar">
+            <select id="machine-select" onchange="loadItems(); loadEntities(); loadFormulas();">
+              <option value="">— select machine —</option>
+            </select>
+            <input id="search" type="text" placeholder="search id or type..." oninput="loadItems()">
+            <button onclick="loadItems()">Refresh</button>
+          </div>
+          <div id="items-table">Select a machine to see tags.</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Entities</h2>
+          <div class="muted" style="margin-bottom:0.75rem">Labeled tags + formula outputs.</div>
+          <div id="entities-list">No entities yet.</div>
+        </div>
+
+        <div class="card">
+          <h2>Formulas</h2>
+          <div class="muted" style="margin-bottom:0.75rem">Use labeled entity names as variables. Result becomes an entity.</div>
+          <div class="form-row">
+            <input id="formula-name" type="text" placeholder="entity name (e.g. cycle_time)">
+          </div>
+          <div class="form-row">
+            <textarea id="formula-expr" rows="2" placeholder="e.g. elapsed(spindle_on) or count(spindle_speed, 60)"></textarea>
+          </div>
+          <div class="form-row">
+            <input id="formula-desc" type="text" placeholder="description (optional)">
+            <button onclick="addFormula()">Save formula</button>
+          </div>
+          <div id="formulas-list" style="margin-top:0.75rem"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let storedPassword = localStorage.getItem('mtconnectLabPassword') || '';
+
+    function getAuthHeaders() {
+      return storedPassword ? { 'Authorization': 'Basic ' + btoa('admin:' + storedPassword) } : {};
+    }
+
+    function promptPassword() {
+      storedPassword = window.prompt('MTConnect Lab password:');
+      if (storedPassword) localStorage.setItem('mtconnectLabPassword', storedPassword);
+    }
+
+    function flash(msg, ok=true) {
+      const el = document.getElementById('flash');
+      el.textContent = msg;
+      el.className = 'flash ' + (ok ? 'ok' : 'err');
+      setTimeout(() => el.className = 'flash', 3000);
+    }
+
+    async function api(method, path, body=null) {
+      const opts = { method, headers: getAuthHeaders() };
+      if (body) {
+        opts.body = body;
+      }
+      const r = await fetch(path, opts);
+      if (r.status === 401) {
+        promptPassword();
+        throw new Error('Unauthorized');
+      }
+      const txt = await r.text();
+      let data;
+      try { data = JSON.parse(txt); } catch { data = {error: txt}; }
+      if (!r.ok) throw new Error(data.detail || data.error || `HTTP ${r.status}`);
+      return data;
+    }
+
+    async function loadMachines() {
+      const rows = await api('GET', '/api/machines');
+      const select = document.getElementById('machine-select');
+      const current = select.value;
+      select.innerHTML = '<option value="">— select machine —</option>';
+      let html = '';
+      rows.forEach(m => {
+        select.innerHTML += `<option value="${m.id}">${m.name} (${m.id})</option>`;
+        html += `<span class="pill">${m.name}</span> `;
+      });
+      document.getElementById('machine-list').innerHTML = html || 'No machines yet.';
+      select.value = current;
+    }
+
+    async function addMachine() {
+      const id = document.getElementById('new-machine-id').value.trim();
+      const name = document.getElementById('new-machine-name').value.trim();
+      const key = document.getElementById('new-machine-key').value.trim();
+      if (!id || !name || !key) return flash('Fill all machine fields', false);
+      const fd = new FormData(); fd.append('id', id); fd.append('name', name); fd.append('api_key', key);
+      await api('POST', '/api/machines', fd);
+      flash('Machine added');
+      document.getElementById('new-machine-id').value = '';
+      document.getElementById('new-machine-name').value = '';
+      document.getElementById('new-machine-key').value = '';
+      loadMachines();
+    }
+
+    function getMachine() {
+      return document.getElementById('machine-select').value;
+    }
+
+    async function loadItems() {
+      const mid = getMachine();
+      if (!mid) { document.getElementById('items-table').innerHTML = 'Select a machine to see tags.'; return; }
+      const q = document.getElementById('search').value.trim();
+      const url = `/api/machines/${mid}/items` + (q ? `?search=${encodeURIComponent(q)}` : '');
+      const rows = await api('GET', url);
+      if (!rows.length) { document.getElementById('items-table').innerHTML = '<div class="muted">No items yet. Ingest some XML first.</div>'; return; }
+
+      let html = '<table><thead><tr><th>ID</th><th>Type</th><th>Value</th><th>Seen</th><th>Label</th></tr></thead><tbody>';
+      rows.forEach(r => {
+        const seen = r.last_seen_at ? new Date(r.last_seen_at).toLocaleTimeString() : '—';
+        html += `<tr>
+          <td><code>${r.id}</code><div class="pill">${r.category||'?'}</div></td>
+          <td>${r.type||''}${r.sub_type ? ' <span class="muted">'+r.sub_type+'</span>' : ''}</td>
+          <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${r.value ?? '<span class="muted">—</span>'}</td>
+          <td class="muted nowrap">${seen}</td>
+          <td>
+            <form onsubmit="event.preventDefault(); setLabel('${r.id}', this);">
+              <div class="form-row" style="margin-bottom:0">
+                <input type="text" name="label" value="${r.label || ''}" placeholder="entity label" style="width:140px">
+                <button type="submit">Save</button>
+                ${r.label ? `<button type="button" class="danger" onclick="deleteLabel('${r.id}')">×</button>` : ''}
+              </div>
+            </form>
+          </td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      document.getElementById('items-table').innerHTML = html;
+    }
+
+    async function setLabel(dataItemId, form) {
+      const mid = getMachine();
+      const label = form.querySelector('[name="label"]').value.trim();
+      const fd = new FormData();
+      fd.append('data_item_id', dataItemId);
+      fd.append('label', label);
+      await api('POST', `/api/machines/${mid}/labels`, fd);
+      flash('Label saved');
+      loadItems(); loadEntities();
+    }
+
+    async function deleteLabel(dataItemId) {
+      const mid = getMachine();
+      await api('DELETE', `/api/machines/${mid}/labels/${dataItemId}`);
+      flash('Label removed');
+      loadItems(); loadEntities();
+    }
+
+    async function loadEntities() {
+      const mid = getMachine();
+      if (!mid) { document.getElementById('entities-list').innerHTML = 'Select a machine.'; return; }
+      const rows = await api('GET', `/api/machines/${mid}/entities`);
+      if (!rows.length) { document.getElementById('entities-list').innerHTML = '<div class="muted">No entities yet. Label a tag or add a formula.</div>'; return; }
+      let html = '';
+      rows.forEach(r => {
+        html += `<div class="entity-card">
+          <div class="meta">${r.source_type} · ${r.source_id}</div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div><code>${r.label}</code></div>
+            <div class="muted">${r.last_updated ? new Date(r.last_updated).toLocaleTimeString() : ''}</div>
+          </div>
+          <div class="value">${JSON.stringify(r.value)}</div>
+        </div>`;
+      });
+      document.getElementById('entities-list').innerHTML = html;
+    }
+
+    async function loadFormulas() {
+      const mid = getMachine();
+      if (!mid) { document.getElementById('formulas-list').innerHTML = ''; return; }
+      const rows = await api('GET', `/api/machines/${mid}/formulas`);
+      if (!rows.length) { document.getElementById('formulas-list').innerHTML = '<div class="muted">No formulas yet.</div>'; return; }
+      let html = '<table><thead><tr><th>Name</th><th>Expression</th><th></th></tr></thead><tbody>';
+      rows.forEach(r => {
+        html += `<tr>
+          <td><code>${r.name}</code></td>
+          <td><code>${r.expression}</code></td>
+          <td><button class="danger" onclick="deleteFormula('${r.name}')">×</button></td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      document.getElementById('formulas-list').innerHTML = html;
+    }
+
+    async function addFormula() {
+      const mid = getMachine();
+      if (!mid) return flash('Select a machine first', false);
+      const name = document.getElementById('formula-name').value.trim();
+      const expr = document.getElementById('formula-expr').value.trim();
+      const desc = document.getElementById('formula-desc').value.trim();
+      if (!name || !expr) return flash('Name and expression required', false);
+      const fd = new FormData();
+      fd.append('name', name); fd.append('expression', expr); fd.append('description', desc);
+      await api('POST', `/api/machines/${mid}/formulas`, fd);
+      flash('Formula saved');
+      document.getElementById('formula-name').value = '';
+      document.getElementById('formula-expr').value = '';
+      document.getElementById('formula-desc').value = '';
+      loadFormulas(); loadEntities();
+    }
+
+    async function deleteFormula(name) {
+      const mid = getMachine();
+      await api('DELETE', `/api/machines/${mid}/formulas/${name}`);
+      flash('Formula removed');
+      loadFormulas(); loadEntities();
+    }
+
+    // Periodic refresh.
+    setInterval(() => { loadItems(); loadEntities(); }, 5000);
+    loadMachines();
+  </script>
+</body>
+</html>
