@@ -36,7 +36,7 @@ jobs:
 
   build-x86:
     name: Build x86 .exe
-    runs-on: windows-2019
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
