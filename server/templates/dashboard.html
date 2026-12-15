@@ -300,10 +300,16 @@
     }
 
     async function loadMachines() {
-      const rows = await api('GET', '/api/machines');
+      let rows;
+      try {
+        rows = await api('GET', '/api/machines');
+      } catch (e) {
+        console.error('loadMachines failed:', e);
+        return;
+      }
       const select = document.getElementById('machine-select');
       const current = select.value;
-      select.innerHTML = '\n        \u003coption value=""\u003e— select machine —\u003c/option\u003e\n        ' + rows.map(m => `\u003coption value="${m.id}"\u003e${m.name} (${m.id})\u003c/option\u003e`).join('\n        ') + '\n      ';
+      select.innerHTML = select.querySelector('option[value=""]').outerHTML + rows.map(m => `\u003coption value="${m.id}"\u003e${m.name} (${m.id})\u003c/option\u003e`).join('');
       select.value = current;
       if (!select.value) {
         if (rows.length === 1) {
@@ -322,9 +328,14 @@
         document.getElementById('machine-status').style.display = 'none';
         return;
       }
-      panels = await api('GET', `/api/machines/${mid}/dashboard`);
-      await loadEntities();
-      renderDashboard();
+      try {
+        panels = await api('GET', `/api/machines/${mid}/dashboard`);
+        await loadEntities();
+        renderDashboard();
+      } catch (e) {
+        console.error('loadAll failed:', e);
+        document.getElementById('dashboard').innerHTML = `\u003cdiv class="muted" style="grid-column:1/-1;align-self:center;justify-self:center"\u003eLoad failed: ${e.message}\u003c/div\u003e`;
+      }
     }
 
     async function loadEntities() {
@@ -362,7 +373,7 @@
       dash.innerHTML = '';
       panels.forEach(p => {
         const el = document.createElement('div');
-        el.className = `panel ${p.display_type || 'value'} w${p.w || 2} h${p.h || 1}`;
+        el.className = 'panel ' + (p.display_type || 'value') + ' w' + (p.w || 2) + ' h' + (p.h || 1);
         el.dataset.panel_id = p.panel_id;
         el.innerHTML = panelInner(p);
         el.querySelector('.drag-handle').onclick = () => editPanel(p.panel_id);
