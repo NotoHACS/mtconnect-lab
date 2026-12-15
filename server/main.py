@@ -39,12 +39,36 @@ app.mount("/static", StaticFiles(directory=os.path.join(APP_DIR, "static")), nam
 
 
 # ---------------------------------------------------------------------------
-# Password protection (everything except /ingest/*)
+# Password protection (everything except /ingest/* and public dashboard views)
 # ---------------------------------------------------------------------------
+
+PUBLIC_GET_PREFIXES = (
+    "/dashboard",
+    "/api/auth",
+    "/api/machines",
+    "/api/machines/",
+    "/openapi.json",
+    "/docs",
+    "/static/",
+)
+
+PROTECTED_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+def _is_public(request: Request) -> bool:
+    path = request.url.path
+    method = request.method.upper()
+    # Ingest is always public (API-key gated inside endpoints)
+    if path.startswith("/ingest/"):
+        return True
+    # Public read-only dashboard and machine data
+    if method == "GET" and any(path.startswith(p) for p in PUBLIC_GET_PREFIXES):
+        return True
+    return False
+
 
 @app.middleware("http")
 async def password_middleware(request: Request, call_next):
-    if request.url.path.startswith("/ingest/"):
+    if _is_public(request):
         return await call_next(request)
     if not LAB_PASSWORD:
         return await call_next(request)
@@ -419,6 +443,26 @@ async def dashboard_page(request: Request, session: AsyncSession = Depends(get_d
 # ---------------------------------------------------------------------------
 # API: machines (admin bootstrap)
 # ---------------------------------------------------------------------------
+
+@app.get("/api/auth")
+async def auth_status(request: Request):
+    """Returns whether the current request is authenticated as admin."""
+    authed = False
+    if LAB_PASSWORD:
+        auth = request.headers.get("authorization")
+        if auth:
+            try:
+                scheme, creds = auth.split(" ", 1)
+                if scheme.lower() == "basic":
+                    decoded = base64.b64decode(creds).decode("utf-8", errors="replace")
+                    user, pw = decoded.split(":", 1)
+                    authed = pw == LAB_PASSWORD
+            except Exception:
+                pass
+    else:
+        authed = True
+    return {"authenticated": authed}
+
 
 @app.get("/api/machines")
 async def list_machines(session: AsyncSession = Depends(get_db)):

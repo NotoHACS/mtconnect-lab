@@ -221,6 +221,7 @@
     <button onclick="newPanel()">+ Add panel</button>
     <button class="secondary" onclick="saveLayout()">Save layout</button>
     <label class="muted"><input type="checkbox" id="auto-refresh" checked> auto-refresh</label>
+    <button class="secondary" id="login-btn" onclick="promptPassword()">Login to edit</button>
   </div>
 
   <div class="container">
@@ -268,29 +269,65 @@
     let entities = {};
     let entityList = [];
     let autoRefresh = true;
+    let isAuthenticated = false;
 
     function getAuthHeaders() {
       return storedPassword ? { 'Authorization': 'Basic ' + btoa('admin:' + storedPassword) } : {};
     }
 
     function promptPassword() {
-      storedPassword = window.prompt('MTConnect Lab password:');
+      storedPassword = window.prompt('MTConnect Lab password (needed to edit):');
       if (storedPassword) {
         localStorage.setItem('mtconnectLabPassword', storedPassword);
-        loadMachines();
+        checkAuth();
       }
     }
 
-    if (!storedPassword) promptPassword();
+    async function checkAuth() {
+      try {
+        const status = await api('GET', '/api/auth');
+        isAuthenticated = status.authenticated;
+      } catch (e) {
+        isAuthenticated = false;
+      }
+      updateEditVisibility();
+      return isAuthenticated;
+    }
+
+    function updateEditVisibility() {
+      const loginBtn = document.getElementById('login-btn');
+      const editor = document.getElementById('editor');
+      const editButtons = document.querySelectorAll('.controls, .edit-btn');
+      const toolbarButtons = document.querySelectorAll('.topbar button:not(#login-btn)');
+      if (isAuthenticated) {
+        if (loginBtn) loginBtn.style.display = 'none';
+        editor.classList.remove('read-only');
+        toolbarButtons.forEach(b => b.style.display = '');
+        editButtons.forEach(b => b.style.display = '');
+      } else {
+        if (loginBtn) loginBtn.style.display = '';
+        editor.classList.add('read-only');
+        toolbarButtons.forEach(b => b.style.display = 'none');
+        editButtons.forEach(b => b.style.display = 'none');
+      }
+    }
+
+    function requireAuth() {
+      if (!isAuthenticated) {
+        promptPassword();
+        return false;
+      }
+      return true;
+    }
 
     async function api(method, path, body=null) {
       const opts = { method, headers: getAuthHeaders() };
       if (body) opts.body = body;
       const r = await fetch(path, opts);
       if (r.status === 401) {
-        alert('Authentication required');
-        promptPassword();
-        throw new Error('Unauthorized');
+        isAuthenticated = false;
+        updateEditVisibility();
+        throw new Error('Authentication required');
       }
       const txt = await r.text();
       let data;
@@ -318,6 +355,8 @@
         }
       }
     }
+
+    checkAuth();
 
     function getMachine() { return document.getElementById('machine-select').value; }
 
@@ -440,6 +479,7 @@
     }
 
     function newPanel() {
+      if (!requireAuth()) return;
       const mid = getMachine();
       if (!mid) return alert('Select a machine first');
       openEditor({ panel_id: 'panel_' + Date.now(), title: '', label: '', display_type: 'value', color: '', unit: '', w: 2, h: 1 });
@@ -467,6 +507,7 @@
     }
 
     async function savePanel() {
+      if (!requireAuth()) return;
       const mid = getMachine();
       const panel_id = document.getElementById('edit-panel-id').value;
       const body = new FormData();
@@ -489,6 +530,7 @@
     }
 
     async function deleteCurrentPanel() {
+      if (!requireAuth()) return;
       const mid = getMachine();
       const panel_id = document.getElementById('edit-panel-id').value;
       if (!confirm('Delete this panel?')) return;
@@ -498,6 +540,7 @@
     }
 
     async function saveLayout() {
+      if (!requireAuth()) { alert("Login to save layout"); return; }
       alert('Layout saved per-panel. Drag-and-drop positioning coming soon.');
     }
 
