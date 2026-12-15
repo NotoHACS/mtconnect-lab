@@ -7,7 +7,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  build-x64:
+    name: Build x64 .exe
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,19 +19,60 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r forwarder/requirements-build.txt
-      - name: Build .exe
+      - name: Build x64 .exe
         run: |
           cd forwarder
-          pyinstaller --onefile --name mtconnect-forwarder forwarder.py
-      - name: Upload artifact
+          pyinstaller --onefile --name mtconnect-forwarder-x64 --hidden-import=_strptime forwarder.py
+      - name: Inspect x64 binary
+        shell: pwsh
+        run: |
+          $prop = Get-ItemProperty forwarder/dist/mtconnect-forwarder-x64.exe
+          Write-Host "Name: $($prop.Name), Length: $($prop.Length), LastWriteTime: $($prop.LastWriteTime)"
+      - name: Upload x64 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mtconnect-forwarder
-          path: forwarder/dist/mtconnect-forwarder.exe
-      - name: Release on tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+          name: mtconnect-forwarder-x64
+          path: forwarder/dist/mtconnect-forwarder-x64.exe
+
+  build-x86:
+    name: Build x86 .exe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          files: forwarder/dist/mtconnect-forwarder.exe
+          python-version: "3.12"
+          architecture: x86
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r forwarder/requirements-build.txt
+      - name: Build x86 .exe
+        run: |
+          cd forwarder
+          pyinstaller --onefile --name mtconnect-forwarder-x86 --hidden-import=_strptime forwarder.py
+      - name: Inspect x86 binary
+        shell: pwsh
+        run: |
+          $prop = Get-ItemProperty forwarder/dist/mtconnect-forwarder-x86.exe
+          Write-Host "Name: $($prop.Name), Length: $($prop.Length), LastWriteTime: $($prop.LastWriteTime)"
+      - name: Upload x86 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mtconnect-forwarder-x86
+          path: forwarder/dist/mtconnect-forwarder-x86.exe
+
+  release:
+    name: Release on tag
+    needs: [build-x64, build-x86]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/**/*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
