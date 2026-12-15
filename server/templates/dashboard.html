@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MTConnect Lab — Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --card: #18181c;
+      --card-2: #202026;
+      --text: #e8e8ec;
+      --muted: #9a9aa4;
+      --accent: #5b8def;
+      --border: #2c2c35;
+      --ok: #3ddc84;
+      --warn: #ffcc00;
+      --danger: #cf4b4b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+    }
+    header h1 { margin: 0; font-size: 1.1rem; letter-spacing: 0.02em; }
+    .container { padding: 1.25rem; max-width: 1400px; margin: 0 auto; }
+    .toolbar { display: flex; gap: 0.75rem; margin-bottom: 1rem; align-items: center; flex-wrap: wrap; }
+    select, input, button, textarea {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.5rem 0.6rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    button { background: var(--accent); border-color: transparent; cursor: pointer; }
+    button.secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: var(--danger); }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .dashboard {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      grid-auto-rows: minmax(120px, auto);
+      gap: 0.75rem;
+      min-height: 600px;
+      background: rgba(255,255,255,0.02);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 0.75rem;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      grid-column: span 2;
+      grid-row: span 2;
+    }
+    .panel.editing { border-color: var(--accent); }
+    .panel .meta { color: var(--muted); font-size: 0.75rem; display: flex; justify-content: space-between; }
+    .panel .title { font-size: 0.85rem; color: var(--text); }
+    .panel .value { font-size: 2.2rem; font-weight: 600; margin-top: 0.25rem; }
+    .panel.status .value { font-size: 1.4rem; }
+    .panel .status-pill {
+      display: inline-block;
+      padding: 0.3rem 0.6rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .panel .gauge-bg {
+      width: 100%;
+      height: 24px;
+      background: var(--card-2);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 0.5rem;
+    }
+    .panel .gauge-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 4px;
+      transition: width 0.3s;
+    }
+    .panel svg.sparkline { width: 100%; height: 60px; }
+    .panel .controls {
+      position: absolute;
+      top: 0.4rem;
+      right: 0.4rem;
+      display: none;
+      gap: 0.25rem;
+    }
+    .panel:hover .controls { display: flex; }
+    .panel .controls button { padding: 0.2rem 0.4rem; font-size: 0.75rem; }
+    .editor {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+    .editor.active { display: block; }
+    .editor .form-row { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center; flex-wrap: wrap; }
+    .editor label { font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MTConnect Lab Dashboard</h1>
+    <span class="muted"><a href="/" style="color:var(--muted)">← config</a></span>
+  </header>
+
+  <div class="container">
+    <div class="toolbar">
+      <select id="machine-select" onchange="loadDashboard(); loadEntities();">
+        <option value="">— select machine —</option>
+      </select>
+      <button onclick="newPanel()">+ Add panel</button>
+      <button class="secondary" onclick="saveLayout()">Save layout</button>
+      <label class="muted"><input type="checkbox" id="auto-refresh" checked> auto-refresh</label>
+    </div>
+
+    <div id="editor" class="editor">
+      <h3 style="margin-top:0">Edit panel</h3>
+      <div class="form-row">
+        <input id="edit-panel-id" type="hidden">
+        <input id="edit-title" type="text" placeholder="Panel title">
+        <select id="edit-label"><option value="">— entity —</option></select>
+        <select id="edit-type">
+          <option value="value">Value</option>
+          <option value="status">Status pill</option>
+          <option value="gauge">Gauge (0-100%)</option>
+          <option value="sparkline">Sparkline</option>
+        </select>
+        <input id="edit-color" type="text" placeholder="color (e.g. #5b8def)">
+        <input id="edit-w" type="number" min="1" max="6" value="2" style="width:70px" title="width">
+        <input id="edit-h" type="number" min="1" max="4" value="2" style="width:70px" title="height">
+      </div>
+      <div class="form-row">
+        <button onclick="savePanel()">Save panel</button>
+        <button class="danger" onclick="deleteCurrentPanel()">Delete</button>
+        <button class="secondary" onclick="closeEditor()">Cancel</button>
+      </div>
+    </div>
+
+    <div id="dashboard" class="dashboard">
+      <div class="muted" style="grid-column:1/-1;align-self:center;justify-self:center">Select a machine to load the dashboard.</div>
+    </div>
+  </div>
+
+  <script>
+    let storedPassword = localStorage.getItem('mtconnectLabPassword') || '';
+    let panels = [];
+    let entities = {};
+    let entityList = [];
+    let autoRefresh = true;
+
+    function getAuthHeaders() {
+      return storedPassword ? { 'Authorization': 'Basic ' + btoa('admin:' + storedPassword) } : {};
+    }
+
+    function promptPassword() {
+      storedPassword = window.prompt('MTConnect Lab password:');
+      if (storedPassword) localStorage.setItem('mtconnectLabPassword', storedPassword);
+    }
+
+    async function api(method, path, body=null) {
+      const opts = { method, headers: getAuthHeaders() };
+      if (body) opts.body = body;
+      const r = await fetch(path, opts);
+      if (r.status === 401) { promptPassword(); throw new Error('Unauthorized'); }
+      const txt = await r.text();
+      let data;
+      try { data = JSON.parse(txt); } catch { data = {error: txt}; }
+      if (!r.ok) throw new Error(data.detail || data.error || `HTTP ${r.status}`);
+      return data;
+    }
+
+    async function loadMachines() {
+      const rows = await api('GET', '/api/machines');
+      const select = document.getElementById('machine-select');
+      const current = select.value;
+      select.innerHTML = '<option value="">— select machine —</option>';
+      rows.forEach(m => { select.innerHTML += `<option value="${m.id}">${m.name} (${m.id})</option>`; });
+      select.value = current;
+    }
+
+    function getMachine() { return document.getElementById('machine-select').value; }
+
+    async function loadEntities() {
+      const mid = getMachine();
+      if (!mid) return;
+      const rows = await api('GET', `/api/machines/${mid}/entities`);
+      entityList = rows;
+      entities = {};
+      rows.forEach(r => entities[r.label] = r.value);
+      const opts = rows.map(r => `<option value="${r.label}">${r.label}</option>`).join('');
+      const sel = document.getElementById('edit-label');
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">— entity —</option>' + opts;
+      sel.value = cur;
+    }
+
+    async function loadDashboard() {
+      const mid = getMachine();
+      const dash = document.getElementById('dashboard');
+      if (!mid) { dash.innerHTML = '<div class="muted" style="grid-column:1/-1;align-self:center;justify-self:center">Select a machine to load the dashboard.</div>'; return; }
+      panels = await api('GET', `/api/machines/${mid}/dashboard`);
+      await loadEntities();
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      const dash = document.getElementById('dashboard');
+      if (!panels.length) {
+        dash.innerHTML = '<div class="muted" style="grid-column:1/-1;align-self:center;justify-self:center">No panels yet. Click + Add panel.</div>';
+        return;
+      }
+      dash.innerHTML = '';
+      panels.forEach(p => {
+        const el = document.createElement('div');
+        el.className = 'panel ' + (p.display_type || 'value');
+        el.style.gridColumn = 'span ' + (p.w || 2);
+        el.style.gridRow = 'span ' + (p.h || 2);
+        el.dataset.panel_id = p.panel_id;
+        el.innerHTML = panelInner(p);
+        el.querySelector('.edit-btn').onclick = () => editPanel(p.panel_id);
+        dash.appendChild(el);
+      });
+      updateValues();
+    }
+
+    function panelInner(p) {
+      return `
+        <div class="controls">
+          <button class="edit-btn secondary">Edit</button>
+        </div>
+        <div class="meta">
+          <span class="title">${p.title || p.label}</span>
+          <span class="muted">${p.display_type}</span>
+        </div>
+        <div class="panel-body" data-label="${p.label}" data-type="${p.display_type}" data-color="${p.color || ''}"></div>
+      `;
+    }
+
+    function updateValues() {
+      document.querySelectorAll('.panel-body').forEach(b => {
+        const label = b.dataset.label;
+        const type = b.dataset.type;
+        const color = b.dataset.color || 'var(--accent)';
+        const val = entities[label];
+        if (type === 'status') {
+          const v = (val == null) ? '—' : String(val);
+          let pillColor = 'var(--card-2)';
+          if (['ACTIVE','AVAILABLE','ON','ARMED','AUTO'].includes(v)) pillColor = 'var(--ok)';
+          if (['STOPPED','UNAVAILABLE','OFF','FAULT','IDLE'].includes(v)) pillColor = 'var(--warn)';
+          if (String(v).toLowerCase().includes('fault') || String(v).toLowerCase().includes('emergency')) pillColor = 'var(--danger)';
+          b.innerHTML = `<span class="status-pill" style="background:${pillColor}">${v}</span>`;
+        } else if (type === 'gauge') {
+          const n = parseFloat(val) || 0;
+          const pct = Math.max(0, Math.min(100, n));
+          b.innerHTML = `<div class="value">${n.toFixed(1)}%</div><div class="gauge-bg"><div class="gauge-fill" style="width:${pct}%;background:${color}"></div></div>`;
+        } else if (type === 'sparkline') {
+          b.innerHTML = `<svg class="sparkline" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>`;
+          drawSparkline(b.querySelector('svg'), label, color);
+        } else {
+          b.innerHTML = `<div class="value" style="color:${color}">${val == null ? '—' : JSON.stringify(val)}</div>`;
+        }
+      });
+    }
+
+    async function drawSparkline(svg, label, color) {
+      const mid = getMachine();
+      try {
+        const rows = await api('GET', `/api/machines/${mid}/entities/${label}/history?minutes=60`);
+        const nums = rows.map(r => parseFloat(r.value)).filter(v => !isNaN(v));
+        if (!nums.length) { svg.innerHTML = '<text x="10" y="30" fill="var(--muted)" font-size="10">no numeric history</text>'; return; }
+        const min = Math.min(...nums), max = Math.max(...nums);
+        const range = max - min || 1;
+        const step = 200 / (nums.length - 1 || 1);
+        let d = '';
+        nums.forEach((v,i) => {
+          const x = i * step;
+          const y = 60 - ((v - min) / range * 56) - 2;
+          d += (i ? ' L ' : 'M ') + x + ',' + y;
+        });
+        svg.innerHTML = `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" />`;
+      } catch (e) { svg.innerHTML = '<text x="10" y="30" fill="var(--danger)" font-size="10">error</text>'; }
+    }
+
+    function newPanel() {
+      const mid = getMachine();
+      if (!mid) return alert('Select a machine first');
+      openEditor({ panel_id: 'panel_' + Date.now(), title: '', label: '', display_type: 'value', color: '', w: 2, h: 2 });
+    }
+
+    function editPanel(id) {
+      const p = panels.find(x => x.panel_id === id);
+      if (p) openEditor(p);
+    }
+
+    function openEditor(p) {
+      document.getElementById('edit-panel-id').value = p.panel_id;
+      document.getElementById('edit-title').value = p.title || '';
+      document.getElementById('edit-label').value = p.label || '';
+      document.getElementById('edit-type').value = p.display_type || 'value';
+      document.getElementById('edit-color').value = p.color || '';
+      document.getElementById('edit-w').value = p.w || 2;
+      document.getElementById('edit-h').value = p.h || 2;
+      document.getElementById('editor').classList.add('active');
+    }
+
+    function closeEditor() {
+      document.getElementById('editor').classList.remove('active');
+    }
+
+    async function savePanel() {
+      const mid = getMachine();
+      const panel_id = document.getElementById('edit-panel-id').value;
+      const body = new FormData();
+      body.append('panel_id', panel_id);
+      body.append('label', document.getElementById('edit-label').value);
+      body.append('display_type', document.getElementById('edit-type').value);
+      body.append('title', document.getElementById('edit-title').value);
+      body.append('color', document.getElementById('edit-color').value);
+      body.append('w', document.getElementById('edit-w').value);
+      body.append('h', document.getElementById('edit-h').value);
+      const exists = panels.some(p => p.panel_id === panel_id);
+      if (exists) {
+        await api('PUT', `/api/machines/${mid}/dashboard/${panel_id}`, body);
+      } else {
+        await api('POST', `/api/machines/${mid}/dashboard`, body);
+      }
+      closeEditor();
+      await loadDashboard();
+    }
+
+    async function deleteCurrentPanel() {
+      const mid = getMachine();
+      const panel_id = document.getElementById('edit-panel-id').value;
+      if (!confirm('Delete this panel?')) return;
+      await api('DELETE', `/api/machines/${mid}/dashboard/${panel_id}`);
+      closeEditor();
+      await loadDashboard();
+    }
+
+    async function saveLayout() {
+      // In this simple version, layout is saved per-panel via the editor.
+      // We can extend this to drag-and-drop positions later.
+      alert('Layout saved when you save each panel. Drag-and-drop coming next.');
+    }
+
+    document.getElementById('auto-refresh').addEventListener('change', e => { autoRefresh = e.target.checked; });
+    setInterval(() => { if (autoRefresh) { loadEntities(); updateValues(); } }, 3000);
+    loadMachines();
+  </script>
+</body>
+</html>

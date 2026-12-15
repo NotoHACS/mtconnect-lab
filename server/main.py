@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db import (
-    init_db, get_db, Machine, RawDocument, DataItem, DataItemHistory, Label, Formula, EntityState
+    init_db, get_db, Machine, RawDocument, DataItem, DataItemHistory, Label, Formula, EntityState, EntityHistory, DashboardPanel
 )
 from mtconnect import parse_mtconnect_current
 
@@ -305,9 +305,17 @@ async def _evaluate_formulas(machine_id: str, session: AsyncSession):
         env[formula.name] = result if not isinstance(result, dict) or "_error" not in result else None
 
 
-# ---------------------------------------------------------------------------
-# Ingest
-# ---------------------------------------------------------------------------
+async def _record_entity_history(machine_id: str, session: AsyncSession):
+    rows = (await session.scalars(
+        select(EntityState).where(EntityState.machine_id == machine_id)
+    )).all()
+    for r in rows:
+        session.add(EntityHistory(
+            machine_id=machine_id,
+            label=r.label,
+            value_json=r.value_json,
+            recorded_at=_now(),
+        ))
 
 @app.post("/ingest/{machine_id}")
 async def ingest(
@@ -382,6 +390,7 @@ async def ingest(
     for label_row in labels:
         await _update_entity_for_label(machine_id, label_row, session)
     await _evaluate_formulas(machine_id, session)
+    await _record_entity_history(machine_id, session)
     await session.commit()
 
     return {
@@ -393,14 +402,17 @@ async def ingest(
     }
 
 
-# ---------------------------------------------------------------------------
-# Web UI
-# ---------------------------------------------------------------------------
-
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request, session: AsyncSession = Depends(get_db)):
     machines = (await session.scalars(select(Machine))).all()
     html = jinja_env.get_template("index.html").render(request=request, machines=machines)
+    return HTMLResponse(content=html)
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+async def dashboard_page(request: Request, session: AsyncSession = Depends(get_db)):
+    machines = (await session.scalars(select(Machine))).all()
+    html = jinja_env.get_template("dashboard.html").render(request=request, machines=machines)
     return HTMLResponse(content=html)
 
 
@@ -427,6 +439,149 @@ async def create_machine(
     session.add(Machine(id=id, name=name, api_key=api_key))
     await session.commit()
     return {"id": id, "name": name, "api_key": api_key}
+
+
+# ---------------------------------------------------------------------------
+# API: dashboard panels
+# ---------------------------------------------------------------------------
+
+@app.get("/api/machines/{machine_id}/dashboard")
+async def get_dashboard(machine_id: str, session: AsyncSession = Depends(get_db)):
+    rows = (await session.scalars(
+        select(DashboardPanel).where(DashboardPanel.machine_id == machine_id)
+            .order_by(DashboardPanel.y, DashboardPanel.x)
+    )).all()
+    return [
+        {
+            "panel_id": r.panel_id,
+            "title": r.title,
+            "label": r.label,
+            "display_type": r.display_type,
+            "color": r.color,
+            "x": r.x,
+            "y": r.y,
+            "w": r.w,
+            "h": r.h,
+        }
+        for r in rows
+    ]
+
+
+@app.post("/api/machines/{machine_id}/dashboard")
+async def create_panel(
+    machine_id: str,
+    panel_id: str = Form(...),
+    label: str = Form(...),
+    display_type: str = Form("value"),
+    title: Optional[str] = Form(None),
+    color: Optional[str] = Form(None),
+    x: int = Form(0),
+    y: int = Form(0),
+    w: int = Form(2),
+    h: int = Form(2),
+    session: AsyncSession = Depends(get_db),
+):
+    existing = await session.scalar(
+        select(DashboardPanel).where(
+            DashboardPanel.machine_id == machine_id,
+            DashboardPanel.panel_id == panel_id,
+        )
+    )
+    if existing:
+        raise HTTPException(status_code=409, detail="Panel id exists")
+    session.add(DashboardPanel(
+        machine_id=machine_id,
+        panel_id=panel_id,
+        title=title,
+        label=label,
+        display_type=display_type,
+        color=color,
+        x=x, y=y, w=w, h=h,
+    ))
+    await session.commit()
+    return {"panel_id": panel_id, "label": label, "display_type": display_type}
+
+
+@app.put("/api/machines/{machine_id}/dashboard/{panel_id}")
+async def update_panel(
+    machine_id: str,
+    panel_id: str,
+    label: Optional[str] = Form(None),
+    display_type: Optional[str] = Form(None),
+    title: Optional[str] = Form(None),
+    color: Optional[str] = Form(None),
+    x: Optional[int] = Form(None),
+    y: Optional[int] = Form(None),
+    w: Optional[int] = Form(None),
+    h: Optional[int] = Form(None),
+    session: AsyncSession = Depends(get_db),
+):
+    row = await session.scalar(
+        select(DashboardPanel).where(
+            DashboardPanel.machine_id == machine_id,
+            DashboardPanel.panel_id == panel_id,
+        )
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Panel not found")
+    if label is not None: row.label = label
+    if display_type is not None: row.display_type = display_type
+    if title is not None: row.title = title
+    if color is not None: row.color = color
+    if x is not None: row.x = x
+    if y is not None: row.y = y
+    if w is not None: row.w = w
+    if h is not None: row.h = h
+    await session.commit()
+    return {"panel_id": panel_id}
+
+
+@app.delete("/api/machines/{machine_id}/dashboard/{panel_id}")
+async def delete_panel(
+    machine_id: str,
+    panel_id: str,
+    session: AsyncSession = Depends(get_db),
+):
+    row = await session.scalar(
+        select(DashboardPanel).where(
+            DashboardPanel.machine_id == machine_id,
+            DashboardPanel.panel_id == panel_id,
+        )
+    )
+    if row:
+        await session.delete(row)
+        await session.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# API: entity history (for sparklines)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/machines/{machine_id}/entities/{label}/history")
+async def entity_history(
+    machine_id: str,
+    label: str,
+    minutes: int = Query(60, ge=1, le=1440),
+    session: AsyncSession = Depends(get_db),
+):
+    since = _now() - timedelta(minutes=minutes)
+    rows = (await session.scalars(
+        select(EntityHistory)
+        .where(
+            EntityHistory.machine_id == machine_id,
+            EntityHistory.label == label,
+            EntityHistory.recorded_at >= since,
+        )
+        .order_by(EntityHistory.recorded_at)
+    )).all()
+    return [
+        {
+            "recorded_at": r.recorded_at.isoformat(),
+            "value": json.loads(r.value_json) if r.value_json is not None else None,
+        }
+        for r in rows
+    ]
 
 
 # ---------------------------------------------------------------------------

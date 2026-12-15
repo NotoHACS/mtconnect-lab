@@ -91,6 +91,32 @@ class EntityState(Base):
     __table_args__ = (UniqueConstraint("machine_id", "label", name="uix_machine_entity_state"),)
 
 
+class EntityHistory(Base):
+    __tablename__ = "entity_history"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    machine_id = Column(String, nullable=False, index=True)
+    label = Column(String, nullable=False, index=True)
+    value_json = Column(Text, nullable=True)
+    recorded_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+
+
+class DashboardPanel(Base):
+    __tablename__ = "dashboard_panels"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    machine_id = Column(String, nullable=False, index=True)
+    panel_id = Column(String, nullable=False, index=True)
+    title = Column(String, nullable=True)
+    label = Column(String, nullable=False)
+    display_type = Column(String, nullable=False, default="value")  # value, status, gauge, sparkline
+    color = Column(String, nullable=True)
+    x = Column(Integer, default=0)
+    y = Column(Integer, default=0)
+    w = Column(Integer, default=2)
+    h = Column(Integer, default=2)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    __table_args__ = (UniqueConstraint("machine_id", "panel_id", name="uix_machine_panel"),)
+
+
 async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
