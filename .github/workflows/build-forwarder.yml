@@ -67,6 +67,8 @@ jobs:
     needs: [build-x64, build-x86]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -76,13 +78,7 @@ jobs:
           mkdir -p release
           cp artifacts/mtconnect-forwarder-x64/mtconnect-forwarder-x64.exe release/
           cp artifacts/mtconnect-forwarder-x86/mtconnect-forwarder-x86.exe release/
-      - name: Delete old latest release
-        run: |
-          gh release delete latest --yes || true
-          git push --delete origin latest || true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Create new latest release
+      - name: Create/update latest release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -91,5 +87,6 @@ jobs:
           prerelease: false
           files: release/*.exe
           body: "Latest rolling build of the MTConnect forwarder."
+          generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
