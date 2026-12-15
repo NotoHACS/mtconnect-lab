@@ -6,110 +6,193 @@
   <title>MTConnect Lab — Dashboard</title>
   <style>
     :root {
-      --bg: #0f0f12;
-      --card: #18181c;
-      --card-2: #202026;
-      --text: #e8e8ec;
-      --muted: #9a9aa4;
+      --bg: #0a0a0d;
+      --surface: #131318;
+      --surface-2: #1c1c23;
+      --text: #f4f4f6;
+      --muted: #8a8a96;
       --accent: #5b8def;
-      --border: #2c2c35;
-      --ok: #3ddc84;
-      --warn: #ffcc00;
-      --danger: #cf4b4b;
+      --border: #272730;
+      --ok: #22c55e;
+      --warn: #eab308;
+      --danger: #ef4444;
+      --info: #06b6d4;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
     }
     header {
-      padding: 1rem 1.25rem;
+      padding: 0.9rem 1.25rem;
       border-bottom: 1px solid var(--border);
+      background: var(--surface);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: var(--card);
     }
-    header h1 { margin: 0; font-size: 1.1rem; letter-spacing: 0.02em; }
-    .container { padding: 1.25rem; max-width: 1400px; margin: 0 auto; }
-    .toolbar { display: flex; gap: 0.75rem; margin-bottom: 1rem; align-items: center; flex-wrap: wrap; }
+    header h1 { margin: 0; font-size: 1.05rem; font-weight: 600; letter-spacing: 0.02em; }
+    header a { color: var(--muted); text-decoration: none; font-size: 0.85rem; }
+    header a:hover { color: var(--text); }
+    .topbar {
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      flex-wrap: wrap;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
     select, input, button, textarea {
-      background: var(--card-2);
+      background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 0.5rem 0.6rem;
+      padding: 0.45rem 0.7rem;
       border-radius: 6px;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
     }
-    button { background: var(--accent); border-color: transparent; cursor: pointer; }
-    button.secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    button { background: var(--accent); border-color: transparent; cursor: pointer; font-weight: 500; }
+    button.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     button.danger { background: var(--danger); }
-    .muted { color: var(--muted); font-size: 0.85rem; }
+    button:hover { filter: brightness(1.1); }
+    .muted { color: var(--muted); font-size: 0.8rem; }
+    .container { padding: 1rem 1.25rem; max-width: 1600px; margin: 0 auto; }
+
+    .machine-status {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      padding: 0.6rem 0.9rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--muted);
+      box-shadow: 0 0 8px currentColor;
+    }
+    .status-dot.active { background: var(--ok); }
+    .status-dot.idle { background: var(--warn); }
+    .status-dot.fault { background: var(--danger); }
+    .machine-status .name { font-weight: 600; font-size: 0.95rem; }
+    .machine-status .state { color: var(--muted); font-size: 0.85rem; }
+
     .dashboard {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      grid-auto-rows: minmax(120px, auto);
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      grid-auto-rows: 120px;
       gap: 0.75rem;
-      min-height: 600px;
-      background: rgba(255,255,255,0.02);
-      border: 1px dashed var(--border);
-      border-radius: 10px;
-      padding: 0.75rem;
+      align-content: start;
+      min-height: 500px;
     }
     .panel {
-      background: var(--card);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.75rem;
+      border-radius: 12px;
+      padding: 0.9rem 1rem;
       position: relative;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       overflow: hidden;
-      grid-column: span 2;
-      grid-row: span 2;
+      transition: border-color 0.15s, transform 0.1s;
     }
-    .panel.editing { border-color: var(--accent); }
-    .panel .meta { color: var(--muted); font-size: 0.75rem; display: flex; justify-content: space-between; }
-    .panel .title { font-size: 0.85rem; color: var(--text); }
-    .panel .value { font-size: 2.2rem; font-weight: 600; margin-top: 0.25rem; }
-    .panel.status .value { font-size: 1.4rem; }
-    .panel .status-pill {
+    .panel:hover { border-color: #3a3a46; }
+    .panel .drag-handle {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--border);
+      cursor: grab;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .panel:hover .drag-handle { opacity: 1; }
+    .panel .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+    .panel .title {
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .panel .kind {
+      color: var(--border);
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .panel .value-wrap { margin-top: auto; }
+    .panel .value {
+      font-size: clamp(1.6rem, 5vw, 2.4rem);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      word-break: break-word;
+    }
+    .panel .unit {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-left: 0.2rem;
+      font-weight: 500;
+    }
+    .panel.status .value {
+      font-size: clamp(1.2rem, 3vw, 1.8rem);
+      font-weight: 700;
+    }
+    .panel.status .status-pill {
       display: inline-block;
-      padding: 0.3rem 0.6rem;
+      padding: 0.35rem 0.7rem;
       border-radius: 6px;
       font-size: 0.9rem;
       font-weight: 600;
+      background: var(--surface-2);
+      color: var(--text);
     }
     .panel .gauge-bg {
       width: 100%;
-      height: 24px;
-      background: var(--card-2);
-      border-radius: 4px;
+      height: 10px;
+      background: var(--surface-2);
+      border-radius: 5px;
       overflow: hidden;
-      margin-top: 0.5rem;
+      margin-top: 0.75rem;
     }
     .panel .gauge-fill {
       height: 100%;
       background: var(--accent);
-      border-radius: 4px;
-      transition: width 0.3s;
+      border-radius: 5px;
+      transition: width 0.4s ease;
     }
-    .panel svg.sparkline { width: 100%; height: 60px; }
-    .panel .controls {
-      position: absolute;
-      top: 0.4rem;
-      right: 0.4rem;
-      display: none;
-      gap: 0.25rem;
-    }
-    .panel:hover .controls { display: flex; }
-    .panel .controls button { padding: 0.2rem 0.4rem; font-size: 0.75rem; }
+    .panel svg.sparkline { width: 100%; height: 70px; margin-top: 0.5rem; }
+    .panel.sparkline .value { font-size: 1.4rem; }
+
+    .panel.value.w1 { grid-column: span 1; }
+    .panel.value.w2 { grid-column: span 2; }
+    .panel.value.w3 { grid-column: span 3; }
+    .panel.value.h1 { grid-row: span 1; }
+    .panel.value.h2 { grid-row: span 2; }
+    .panel.value.h3 { grid-row: span 3; }
+
     .editor {
-      background: var(--card);
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 1rem;
@@ -117,47 +200,58 @@
       display: none;
     }
     .editor.active { display: block; }
+    .editor h3 { margin-top: 0; font-size: 0.95rem; }
     .editor .form-row { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center; flex-wrap: wrap; }
-    .editor label { font-size: 0.85rem; color: var(--muted); }
+    .editor label { font-size: 0.8rem; color: var(--muted); }
   </style>
 </head>
 <body>
   <header>
     <h1>MTConnect Lab Dashboard</h1>
-    <span class="muted"><a href="/" style="color:var(--muted)">← config</a></span>
+    <a href="/">← Config</a>
   </header>
 
-  <div class="container">
-    <div class="toolbar">
-      <select id="machine-select" onchange="loadDashboard(); loadEntities();">
-        <option value="">— select machine —</option>
-      </select>
-      <button onclick="newPanel()">+ Add panel</button>
-      <button class="secondary" onclick="saveLayout()">Save layout</button>
-      <label class="muted"><input type="checkbox" id="auto-refresh" checked> auto-refresh</label>
-    </div>
+  <div class="topbar">
+    <select id="machine-select" onchange="loadAll()">
+      <option value="">— select machine —</option>
+    </select>
+    <button onclick="newPanel()">+ Add panel</button>
+    <button class="secondary" onclick="saveLayout()">Save layout</button>
+    <label class="muted"><input type="checkbox" id="auto-refresh" checked> auto-refresh</label>
+  </div>
 
+  <div class="container">
     <div id="editor" class="editor">
-      <h3 style="margin-top:0">Edit panel</h3>
+      <h3>Edit panel</h3>
       <div class="form-row">
         <input id="edit-panel-id" type="hidden">
         <input id="edit-title" type="text" placeholder="Panel title">
         <select id="edit-label"><option value="">— entity —</option></select>
         <select id="edit-type">
-          <option value="value">Value</option>
+          <option value="value">Value (large number/text)</option>
           <option value="status">Status pill</option>
           <option value="gauge">Gauge (0-100%)</option>
-          <option value="sparkline">Sparkline</option>
+          <option value="sparkline">Sparkline chart</option>
         </select>
-        <input id="edit-color" type="text" placeholder="color (e.g. #5b8def)">
-        <input id="edit-w" type="number" min="1" max="6" value="2" style="width:70px" title="width">
-        <input id="edit-h" type="number" min="1" max="4" value="2" style="width:70px" title="height">
+      </div>
+      <div class="form-row">
+        <input id="edit-color" type="text" placeholder="accent color hex (optional)">
+        <input id="edit-unit" type="text" placeholder="unit (e.g. rpm, min)">
+        <input id="edit-w" type="number" min="1" max="6" value="2" style="width:80px" title="grid width">
+        <input id="edit-h" type="number" min="1" max="4" value="1" style="width:80px" title="grid height">
       </div>
       <div class="form-row">
         <button onclick="savePanel()">Save panel</button>
         <button class="danger" onclick="deleteCurrentPanel()">Delete</button>
         <button class="secondary" onclick="closeEditor()">Cancel</button>
       </div>
+    </div>
+
+    <div id="machine-status" class="machine-status" style="display:none">
+      <div class="status-dot"></div>
+      <span class="name"></span>
+      <span class="state"></span>
+      <span class="muted" id="last-updated"></span>
     </div>
 
     <div id="dashboard" class="dashboard">
@@ -204,6 +298,18 @@
 
     function getMachine() { return document.getElementById('machine-select').value; }
 
+    async function loadAll() {
+      const mid = getMachine();
+      if (!mid) {
+        document.getElementById('dashboard').innerHTML = '<div class="muted" style="grid-column:1/-1;align-self:center;justify-self:center">Select a machine to load the dashboard.</div>';
+        document.getElementById('machine-status').style.display = 'none';
+        return;
+      }
+      panels = await api('GET', `/api/machines/${mid}/dashboard`);
+      await loadEntities();
+      renderDashboard();
+    }
+
     async function loadEntities() {
       const mid = getMachine();
       if (!mid) return;
@@ -216,15 +322,18 @@
       const cur = sel.value;
       sel.innerHTML = '<option value="">— entity —</option>' + opts;
       sel.value = cur;
-    }
 
-    async function loadDashboard() {
-      const mid = getMachine();
-      const dash = document.getElementById('dashboard');
-      if (!mid) { dash.innerHTML = '<div class="muted" style="grid-column:1/-1;align-self:center;justify-self:center">Select a machine to load the dashboard.</div>'; return; }
-      panels = await api('GET', `/api/machines/${mid}/dashboard`);
-      await loadEntities();
-      renderDashboard();
+      // Header machine status
+      const exec = rows.find(r => r.label.toLowerCase().includes('execution'));
+      const avail = rows.find(r => r.label.toLowerCase().includes('availability'));
+      const state = exec ? String(exec.value) : (avail ? String(avail.value) : 'UNKNOWN');
+      const dot = document.querySelector('.status-dot');
+      dot.className = 'status-dot ' + (['ACTIVE','RUN','AUTOMATIC'].includes(state) ? 'active' : ['IDLE','STOPPED'].includes(state) ? 'idle' : 'fault');
+      document.querySelector('.machine-status .name').textContent = mid.toUpperCase();
+      document.querySelector('.machine-status .state').textContent = state;
+      document.getElementById('machine-status').style.display = 'flex';
+      const latest = rows.map(r => new Date(r.last_updated)).sort((a,b)=>b-a)[0];
+      document.getElementById('last-updated').textContent = latest ? 'updated ' + latest.toLocaleTimeString() : '';
     }
 
     function renderDashboard() {
@@ -236,12 +345,10 @@
       dash.innerHTML = '';
       panels.forEach(p => {
         const el = document.createElement('div');
-        el.className = 'panel ' + (p.display_type || 'value');
-        el.style.gridColumn = 'span ' + (p.w || 2);
-        el.style.gridRow = 'span ' + (p.h || 2);
+        el.className = `panel ${p.display_type || 'value'} w${p.w || 2} h${p.h || 1}`;
         el.dataset.panel_id = p.panel_id;
         el.innerHTML = panelInner(p);
-        el.querySelector('.edit-btn').onclick = () => editPanel(p.panel_id);
+        el.querySelector('.drag-handle').onclick = () => editPanel(p.panel_id);
         dash.appendChild(el);
       });
       updateValues();
@@ -249,39 +356,38 @@
 
     function panelInner(p) {
       return `
-        <div class="controls">
-          <button class="edit-btn secondary">Edit</button>
-        </div>
+        <div class="drag-handle" title="Edit panel"></div>
         <div class="meta">
           <span class="title">${p.title || p.label}</span>
-          <span class="muted">${p.display_type}</span>
+          <span class="kind">${p.display_type}</span>
         </div>
-        <div class="panel-body" data-label="${p.label}" data-type="${p.display_type}" data-color="${p.color || ''}"></div>
+        <div class="value-wrap" data-label="${p.label}" data-type="${p.display_type}" data-color="${p.color || ''}" data-unit="${p.unit || ''}"></div>
       `;
     }
 
     function updateValues() {
-      document.querySelectorAll('.panel-body').forEach(b => {
+      document.querySelectorAll('.value-wrap').forEach(b => {
         const label = b.dataset.label;
         const type = b.dataset.type;
         const color = b.dataset.color || 'var(--accent)';
+        const unit = b.dataset.unit;
         const val = entities[label];
         if (type === 'status') {
           const v = (val == null) ? '—' : String(val);
-          let pillColor = 'var(--card-2)';
-          if (['ACTIVE','AVAILABLE','ON','ARMED','AUTO'].includes(v)) pillColor = 'var(--ok)';
-          if (['STOPPED','UNAVAILABLE','OFF','FAULT','IDLE'].includes(v)) pillColor = 'var(--warn)';
-          if (String(v).toLowerCase().includes('fault') || String(v).toLowerCase().includes('emergency')) pillColor = 'var(--danger)';
-          b.innerHTML = `<span class="status-pill" style="background:${pillColor}">${v}</span>`;
+          let bg = 'var(--surface-2)', fg = 'var(--text)';
+          if (['ACTIVE','RUN','AUTOMATIC','ARMED','ON','AVAILABLE'].includes(v)) { bg = 'rgba(34,197,94,0.15)'; fg = 'var(--ok)'; }
+          else if (['IDLE','STOPPED','OFF','UNAVAILABLE'].includes(v)) { bg = 'rgba(234,179,8,0.15)'; fg = 'var(--warn)'; }
+          else if (String(v).toLowerCase().includes('fault') || String(v).toLowerCase().includes('emergency') || String(v).toLowerCase().includes('alarm')) { bg = 'rgba(239,68,68,0.15)'; fg = 'var(--danger)'; }
+          b.innerHTML = `<span class="status-pill" style="background:${bg};color:${fg}">${v}</span>`;
         } else if (type === 'gauge') {
           const n = parseFloat(val) || 0;
           const pct = Math.max(0, Math.min(100, n));
-          b.innerHTML = `<div class="value">${n.toFixed(1)}%</div><div class="gauge-bg"><div class="gauge-fill" style="width:${pct}%;background:${color}"></div></div>`;
+          b.innerHTML = `<div class="value" style="color:${color}">${n.toFixed(1)}<span class="unit">${unit || '%'}</span></div><div class="gauge-bg"><div class="gauge-fill" style="width:${pct}%;background:${color}"></div></div>`;
         } else if (type === 'sparkline') {
-          b.innerHTML = `<svg class="sparkline" viewBox="0 0 200 60" preserveAspectRatio="none"></svg>`;
+          b.innerHTML = `<div class="value" style="color:${color}">${val == null ? '—' : JSON.stringify(val)}<span class="unit">${unit || ''}</span></div><svg class="sparkline" viewBox="0 0 200 70" preserveAspectRatio="none"></svg>`;
           drawSparkline(b.querySelector('svg'), label, color);
         } else {
-          b.innerHTML = `<div class="value" style="color:${color}">${val == null ? '—' : JSON.stringify(val)}</div>`;
+          b.innerHTML = `<div class="value" style="color:${color}">${val == null ? '—' : JSON.stringify(val)}<span class="unit">${unit || ''}</span></div>`;
         }
       });
     }
@@ -291,24 +397,24 @@
       try {
         const rows = await api('GET', `/api/machines/${mid}/entities/${label}/history?minutes=60`);
         const nums = rows.map(r => parseFloat(r.value)).filter(v => !isNaN(v));
-        if (!nums.length) { svg.innerHTML = '<text x="10" y="30" fill="var(--muted)" font-size="10">no numeric history</text>'; return; }
+        if (!nums.length) { svg.innerHTML = '<text x="10" y="38" fill="var(--muted)" font-size="10">no numeric history</text>'; return; }
         const min = Math.min(...nums), max = Math.max(...nums);
         const range = max - min || 1;
         const step = 200 / (nums.length - 1 || 1);
         let d = '';
         nums.forEach((v,i) => {
           const x = i * step;
-          const y = 60 - ((v - min) / range * 56) - 2;
+          const y = 70 - ((v - min) / range * 64) - 3;
           d += (i ? ' L ' : 'M ') + x + ',' + y;
         });
         svg.innerHTML = `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" />`;
-      } catch (e) { svg.innerHTML = '<text x="10" y="30" fill="var(--danger)" font-size="10">error</text>'; }
+      } catch (e) { svg.innerHTML = '<text x="10" y="38" fill="var(--danger)" font-size="10">error</text>`; }
     }
 
     function newPanel() {
       const mid = getMachine();
       if (!mid) return alert('Select a machine first');
-      openEditor({ panel_id: 'panel_' + Date.now(), title: '', label: '', display_type: 'value', color: '', w: 2, h: 2 });
+      openEditor({ panel_id: 'panel_' + Date.now(), title: '', label: '', display_type: 'value', color: '', unit: '', w: 2, h: 1 });
     }
 
     function editPanel(id) {
@@ -322,8 +428,9 @@
       document.getElementById('edit-label').value = p.label || '';
       document.getElementById('edit-type').value = p.display_type || 'value';
       document.getElementById('edit-color').value = p.color || '';
+      document.getElementById('edit-unit').value = p.unit || '';
       document.getElementById('edit-w').value = p.w || 2;
-      document.getElementById('edit-h').value = p.h || 2;
+      document.getElementById('edit-h').value = p.h || 1;
       document.getElementById('editor').classList.add('active');
     }
 
@@ -340,6 +447,7 @@
       body.append('display_type', document.getElementById('edit-type').value);
       body.append('title', document.getElementById('edit-title').value);
       body.append('color', document.getElementById('edit-color').value);
+      body.append('unit', document.getElementById('edit-unit').value);
       body.append('w', document.getElementById('edit-w').value);
       body.append('h', document.getElementById('edit-h').value);
       const exists = panels.some(p => p.panel_id === panel_id);
@@ -349,7 +457,7 @@
         await api('POST', `/api/machines/${mid}/dashboard`, body);
       }
       closeEditor();
-      await loadDashboard();
+      await loadAll();
     }
 
     async function deleteCurrentPanel() {
@@ -358,13 +466,11 @@
       if (!confirm('Delete this panel?')) return;
       await api('DELETE', `/api/machines/${mid}/dashboard/${panel_id}`);
       closeEditor();
-      await loadDashboard();
+      await loadAll();
     }
 
     async function saveLayout() {
-      // In this simple version, layout is saved per-panel via the editor.
-      // We can extend this to drag-and-drop positions later.
-      alert('Layout saved when you save each panel. Drag-and-drop coming next.');
+      alert('Layout saved per-panel. Drag-and-drop positioning coming soon.');
     }
 
     document.getElementById('auto-refresh').addEventListener('change', e => { autoRefresh = e.target.checked; });

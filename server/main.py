@@ -458,6 +458,7 @@ async def get_dashboard(machine_id: str, session: AsyncSession = Depends(get_db)
             "label": r.label,
             "display_type": r.display_type,
             "color": r.color,
+            "unit": r.unit,
             "x": r.x,
             "y": r.y,
             "w": r.w,
@@ -475,6 +476,7 @@ async def create_panel(
     display_type: str = Form("value"),
     title: Optional[str] = Form(None),
     color: Optional[str] = Form(None),
+    unit: Optional[str] = Form(None),
     x: int = Form(0),
     y: int = Form(0),
     w: int = Form(2),
@@ -496,6 +498,7 @@ async def create_panel(
         label=label,
         display_type=display_type,
         color=color,
+        unit=unit,
         x=x, y=y, w=w, h=h,
     ))
     await session.commit()
@@ -528,6 +531,7 @@ async def update_panel(
     if display_type is not None: row.display_type = display_type
     if title is not None: row.title = title
     if color is not None: row.color = color
+    if unit is not None: row.unit = unit
     if x is not None: row.x = x
     if y is not None: row.y = y
     if w is not None: row.w = w

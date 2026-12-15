@@ -109,6 +109,7 @@ class DashboardPanel(Base):
     label = Column(String, nullable=False)
     display_type = Column(String, nullable=False, default="value")  # value, status, gauge, sparkline
     color = Column(String, nullable=True)
+    unit = Column(String, nullable=True)
     x = Column(Integer, default=0)
     y = Column(Integer, default=0)
     w = Column(Integer, default=2)
