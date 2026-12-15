@@ -1,11 +1,16 @@
 import argparse
-import base64
 import gzip
 import sys
 import time
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
 from urllib.error import URLError, HTTPError
+
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0"
+)
 
 
 def log(msg):
@@ -16,6 +21,7 @@ def log(msg):
 def fetch(url, timeout):
     req = Request(url, method="GET")
     req.add_header("Accept-Encoding", "gzip")
+    req.add_header("User-Agent", USER_AGENT)
     with urlopen(req, timeout=timeout) as resp:
         data = resp.read()
         if resp.headers.get("Content-Encoding") == "gzip":
@@ -27,6 +33,7 @@ def post(url, xml_bytes, timeout):
     req = Request(url, data=xml_bytes, method="POST")
     req.add_header("Content-Type", "application/xml")
     req.add_header("Content-Length", str(len(xml_bytes)))
+    req.add_header("User-Agent", USER_AGENT)
     try:
         with urlopen(req, timeout=timeout) as resp:
             return resp.status, resp.read().decode("utf-8", errors="replace")
