@@ -126,8 +126,9 @@
             <select id="machine-select" onchange="loadItems(); loadEntities(); loadFormulas();">
               <option value="">— select machine —</option>
             </select>
-            <input id="search" type="text" placeholder="search id or type..." oninput="loadItems()">
+            <input id="search" type="text" placeholder="search id or type..." oninput="filterItems()">
             <button onclick="loadItems()">Refresh</button>
+            <label class="muted"><input type="checkbox" id="auto-refresh" checked> auto-refresh</label>
           </div>
           <div id="items-table">Select a machine to see tags.</div>
         </div>
@@ -161,6 +162,8 @@
 
   <script>
     let storedPassword = localStorage.getItem('mtconnectLabPassword') || '';
+    let itemsCache = [];
+    let autoRefresh = true;
 
     function getAuthHeaders() {
       return storedPassword ? { 'Authorization': 'Basic ' + btoa('admin:' + storedPassword) } : {};
@@ -227,16 +230,15 @@
       return document.getElementById('machine-select').value;
     }
 
-    async function loadItems() {
-      const mid = getMachine();
-      if (!mid) { document.getElementById('items-table').innerHTML = 'Select a machine to see tags.'; return; }
-      const q = document.getElementById('search').value.trim();
-      const url = `/api/machines/${mid}/items` + (q ? `?search=${encodeURIComponent(q)}` : '');
-      const rows = await api('GET', url);
-      if (!rows.length) { document.getElementById('items-table').innerHTML = '<div class="muted">No items yet. Ingest some XML first.</div>'; return; }
+    function renderItems(rows) {
+      itemsCache = rows;
+      const q = document.getElementById('search').value.trim().toLowerCase();
+      const filtered = q ? rows.filter(r => (r.id||'').toLowerCase().includes(q) || (r.type||'').toLowerCase().includes(q)) : rows;
+
+      if (!filtered.length) { document.getElementById('items-table').innerHTML = '<div class="muted">No matching items.</div>'; return; }
 
       let html = '<table><thead><tr><th>ID</th><th>Type</th><th>Value</th><th>Seen</th><th>Label</th></tr></thead><tbody>';
-      rows.forEach(r => {
+      filtered.forEach(r => {
         const seen = r.last_seen_at ? new Date(r.last_seen_at).toLocaleTimeString() : '—';
         html += `<tr>
           <td><code>${r.id}</code><div class="pill">${r.category||'?'}</div></td>
@@ -246,7 +248,7 @@
           <td>
             <form onsubmit="event.preventDefault(); setLabel('${r.id}', this);">
               <div class="form-row" style="margin-bottom:0">
-                <input type="text" name="label" value="${r.label || ''}" placeholder="entity label" style="width:140px">
+                <input type="text" name="label" value="${r.label || ''}" placeholder="entity label" style="width:140px" onkeydown="event.stopPropagation()">
                 <button type="submit">Save</button>
                 ${r.label ? `<button type="button" class="danger" onclick="deleteLabel('${r.id}')">×</button>` : ''}
               </div>
@@ -258,6 +260,20 @@
       document.getElementById('items-table').innerHTML = html;
     }
 
+    async function loadItems() {
+      const mid = getMachine();
+      if (!mid) { document.getElementById('items-table').innerHTML = 'Select a machine to see tags.'; return; }
+      const q = document.getElementById('search').value.trim();
+      const url = `/api/machines/${mid}/items` + (q ? `?search=${encodeURIComponent(q)}` : '');
+      const rows = await api('GET', url);
+      renderItems(rows);
+    }
+
+    function filterItems() {
+      // Re-render from cache without hitting the server, so typing isn't interrupted.
+      renderItems(itemsCache);
+    }
+
     async function setLabel(dataItemId, form) {
       const mid = getMachine();
       const label = form.querySelector('[name="label"]').value.trim();
@@ -266,14 +282,14 @@
       fd.append('label', label);
       await api('POST', `/api/machines/${mid}/labels`, fd);
       flash('Label saved');
-      loadItems(); loadEntities();
+      await loadItems(); loadEntities();
     }
 
     async function deleteLabel(dataItemId) {
       const mid = getMachine();
       await api('DELETE', `/api/machines/${mid}/labels/${dataItemId}`);
       flash('Label removed');
-      loadItems(); loadEntities();
+      await loadItems(); loadEntities();
     }
 
     async function loadEntities() {
@@ -336,8 +352,12 @@
       loadFormulas(); loadEntities();
     }
 
-    // Periodic refresh.
-    setInterval(() => { loadItems(); loadEntities(); }, 5000);
+    // Periodic refresh: only entities and formulas auto-update; tag table is manual so labels can be typed.
+    document.getElementById('auto-refresh').addEventListener('change', e => { autoRefresh = e.target.checked; });
+    setInterval(() => {
+      if (!autoRefresh) return;
+      loadEntities();
+    }, 3000);
     loadMachines();
   </script>
 </body>
